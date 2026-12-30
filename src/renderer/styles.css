@@ -439,7 +439,7 @@ html, body {
   padding: 4px 8px;
   color: var(--text-primary);
   font-size: 12px;
-  width: 170px;
+  width: 192px;
   outline: none;
 }
 
@@ -1318,6 +1318,12 @@ tr.empty-filter-row td {
 .path-row {
   display: flex;
   gap: 6px;
+}
+
+.path-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .path-row input {

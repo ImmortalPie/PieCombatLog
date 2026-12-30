@@ -110,7 +110,7 @@
       </div>
 
       <div class="toolbar-right">
-        <input id="searchInput" class="search-input" type="text" placeholder="Filter weapon, ID, name... (Ctrl+F)" />
+        <input id="searchInput" class="search-input" type="text" placeholder="Search weapon, ID... (Ctrl+F)" />
         <button id="btnOrder" class="tool-btn" title="Toggle chronological vs newest-first order">Order: Chronological</button>
         <button id="btnCompact" class="tool-btn" title="Toggle compact row density">Compact</button>
         <label class="opacity-control" title="Window Opacity">
@@ -209,9 +209,11 @@
         <label>Rust Log File Path</label>
         <div class="path-row">
           <input id="inputLogPath" type="text" readonly />
-          <button id="btnDetectLog" class="secondary-btn" title="Scan Steam libraries across all drives">Auto-Detect</button>
-          <button id="btnBrowseLog" class="secondary-btn">Browse...</button>
-          <button id="btnReloadLog" class="secondary-btn" title="Re-read from start of file">Reload</button>
+        </div>
+        <div class="path-actions">
+          <button id="btnDetectLog" class="secondary-btn btn-xs" title="Scan Steam libraries across all drives">Auto-Detect Rust</button>
+          <button id="btnBrowseLog" class="secondary-btn btn-xs">Browse...</button>
+          <button id="btnReloadLog" class="secondary-btn btn-xs" title="Re-read from start of file">Reload Log</button>
         </div>
         <p id="detectFeedback" class="regex-feedback hidden"></p>
         <div class="launch-opts-row">

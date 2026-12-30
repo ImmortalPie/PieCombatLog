@@ -2,6 +2,16 @@
 
 A lightweight, zero-dependency Windows second-monitor HUD for **Rust** that watches `output_log.txt` in real time, turns `F2` `combatlog` / `combatlog_outgoing` dumps into a clean readable table, and **permanently aligns death & kill events** on a canonical UTC timeline — even across the 10-second combatlog delay and repeated `F2` presses.
 
+## Screenshots
+
+| Live Timeline, Death Locking & Kill Banners | Click-to-Filter Player Focus & Discord Summary |
+| --- | --- |
+| ![Main Combat Timeline](docs/screenshots/main-timeline.png) | ![Player Focus Filter](docs/screenshots/player-filter.png) |
+
+| Settings & Cross-Drive Steam Auto-Detection | Detected Rust Keybinds & One-Click Copy |
+| --- | --- |
+| ![Settings Drawer](docs/screenshots/settings-drawer.png) | ![Rust Keybinds](docs/screenshots/rust-keybinds.png) |
+
 ## Features
 
 - **Cross-Drive Steam Auto-Detection:** Automatically locates Rust across any drive or custom Steam library by reading Steam's registry path, `libraryfolders.vdf` (AppID `252490`), and scanning mounted drives (`C:`–`Z:`), with one-click **Auto-Detect** and **Browse...** controls.
