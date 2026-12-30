@@ -1,0 +1,11 @@
+{
+  "name": "pie-combat-log",
+  "version": "1.1.0",
+  "description": "PieCombatLog — Real-time second-monitor Rust combat log HUD with persistent timeline, death alignment, and Steam library auto-detection",
+  "main": "src/main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "\"Start PieCombatLog.bat\"",
+    "test": "node --test test/*.test.js"
+  }
+}

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>PieCombatLog — Rust Combat Log HUD</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Custom Frameless Titlebar -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <span class="brand-title">PIE COMBAT LOG</span>
+        <span id="statusPill" class="status-pill status-waiting" title="Log watcher status">
+          <span class="status-dot"></span>
+          <span id="statusText">INITIALIZING</span>
+        </span>
+        <span id="playerBadge" class="meta-badge hidden"></span>
+        <span id="modeBadge" class="meta-badge hidden"></span>
+      </div>
+
+      <div class="titlebar-controls no-drag">
+        <div class="demo-menu-wrap">
+          <button id="btnDemoMenu" class="tb-btn tb-btn-accent" title="Run built-in live simulator">Demo &#9662;</button>
+          <div id="demoMenu" class="demo-menu hidden">
+            <button id="btnSimOutgoing" class="demo-menu-item">
+              <strong>Outgoing Demo</strong>
+              <span>Simulates <code>combatlog_outgoing</code> + 10s delay</span>
+            </button>
+            <button id="btnSimFull" class="demo-menu-item">
+              <strong>Full Log Demo</strong>
+              <span>Simulates full <code>combatlog</code> + killer backfill</span>
+            </button>
+          </div>
+        </div>
+        <button id="btnStopSim" class="tb-btn tb-btn-warn hidden" title="Stop simulator and resume live output_log.txt">Exit Demo</button>
+        <div class="tb-divider"></div>
+        <button id="btnPin" class="tb-icon-btn" title="Toggle Always on Top">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 17v5"/>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+          </svg>
+        </button>
+        <button id="btnSettings" class="tb-icon-btn" title="Settings & Raw Log Inspector">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+        <div class="tb-divider"></div>
+        <button id="btnMin" class="tb-win-btn" title="Minimize">&#8211;</button>
+        <button id="btnMax" class="tb-win-btn" title="Maximize / Restore">&#9723;</button>
+        <button id="btnClose" class="tb-win-btn tb-close" title="Close">&times;</button>
+      </div>
+    </header>
+
+    <!-- Simulator Step Banner (hidden during live mode) -->
+    <div id="simBanner" class="sim-banner hidden">
+      <span class="sim-tag">SIMULATOR</span>
+      <span id="simStepText">Running simulated multi-F2 scenario...</span>
+    </div>
+
+    <!-- KPI Telemetry Strip -->
+    <section class="kpi-strip">
+      <div class="kpi-card">
+        <span class="kpi-label">DMG DEALT</span>
+        <span id="kpiDmgOut" class="kpi-val val-out">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">HITS</span>
+        <span id="kpiHitsOut" class="kpi-val">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">HS %</span>
+        <span id="kpiHsPct" class="kpi-val val-gold">0%</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">KILLS</span>
+        <span id="kpiKills" class="kpi-val val-out">0</span>
+      </div>
+      <div class="kpi-card" id="kpiDeathsCard">
+        <span class="kpi-label">DEATHS</span>
+        <span id="kpiDeaths" class="kpi-val val-in">0</span>
+        <span id="kpiDmgIn" class="kpi-sub hidden"></span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">INVALIDS</span>
+        <span id="kpiInvalids" class="kpi-val val-warn">0</span>
+      </div>
+      <div class="kpi-card kpi-sync">
+        <span class="kpi-label">F2 SYNCS</span>
+        <span id="kpiSyncs" class="kpi-val">0</span>
+        <span id="kpiLastSync" class="kpi-sub">Waiting for F2</span>
+      </div>
+    </section>
+
+    <!-- Filter & Display Toolbar -->
+    <section class="toolbar">
+      <div class="filter-group" id="filterGroup">
+        <button class="filter-pill active" data-filter="all">All</button>
+        <button class="filter-pill" data-filter="life" title="Show only hits from your current life">This Life</button>
+        <button class="filter-pill" data-filter="outgoing">Outgoing</button>
+        <button class="filter-pill" data-filter="incoming">Incoming</button>
+        <button class="filter-pill" data-filter="deaths">Deaths</button>
+        <button class="filter-pill" data-filter="kills">Kills</button>
+        <button class="filter-pill" data-filter="invalids">Invalids</button>
+      </div>
+
+      <div class="toolbar-right">
+        <input id="searchInput" class="search-input" type="text" placeholder="Filter weapon, ID, name... (Ctrl+F)" />
+        <button id="btnOrder" class="tool-btn" title="Toggle chronological vs newest-first order">Order: Chronological</button>
+        <button id="btnCompact" class="tool-btn" title="Toggle compact row density">Compact</button>
+        <label class="opacity-control" title="Window Opacity">
+          <span>Alpha</span>
+          <input id="opacitySlider" type="range" min="50" max="100" value="100" />
+        </label>
+        <button id="btnClear" class="tool-btn tool-btn-danger" title="Clear current timeline">Clear</button>
+      </div>
+    </section>
+
+    <!-- Active Player Focus Filter Strip (shown when clicking an enemy #ID pill) -->
+    <section id="entityFilterBar" class="entity-filter-bar hidden">
+      <div class="entity-filter-left">
+        <span class="entity-filter-tag">PLAYER FILTER</span>
+        <span id="entityFilterPill" class="entity-pill"></span>
+        <span id="entityFilterStats" class="entity-filter-stats"></span>
+      </div>
+      <div class="entity-filter-actions">
+        <button id="btnCopyEntitySummary" class="tool-btn btn-xs" title="Copy Discord summary for this player">Copy Summary</button>
+        <button id="btnClearEntityFilter" class="tool-btn btn-xs" title="Clear player filter (Esc)">&times; Clear</button>
+      </div>
+    </section>
+
+    <!-- Main Combat Log Table -->
+    <main class="table-viewport" id="tableViewport">
+      <table class="combat-table" id="combatTable">
+        <thead>
+          <tr id="tableHeaderRow">
+            <th data-col="time" class="col-time">TIME</th>
+            <th data-col="direction" class="col-dir">DIR</th>
+            <th data-col="actors" class="col-actors">ENGAGEMENT</th>
+            <th data-col="weapon" class="col-weapon">WEAPON</th>
+            <th data-col="area" class="col-area">AREA</th>
+            <th data-col="distance" class="col-dist">DIST</th>
+            <th data-col="damage" class="col-dmg">DMG</th>
+            <th data-col="hp" class="col-hp">TARGET HP</th>
+            <th data-col="info" class="col-info">INFO</th>
+            <th data-col="desync" class="col-desync">DESYNC</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="9"/>
+            <line x1="12" y1="3" x2="12" y2="7"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+            <line x1="3" y1="12" x2="7" y2="12"/>
+            <line x1="17" y1="12" x2="21" y2="12"/>
+          </svg>
+        </div>
+        <h2>Listening for Rust Combat Log</h2>
+        <p id="emptyPathHint" class="mono-path"></p>
+        <p class="empty-sub">
+          Add <code>-logfile output_log.txt -timestamps</code> to Rust's Steam Launch Options, then press <strong>F2</strong> in-game to sync. Deaths align automatically on the UTC timeline — even across the 10-second delay.
+        </p>
+        <div class="empty-actions">
+          <button id="btnEmptySimOut" class="primary-btn">Try Live Demo (Outgoing)</button>
+          <button id="btnEmptySimFull" class="secondary-btn">Try Live Demo (Full Log)</button>
+          <button id="btnEmptyDetect" class="secondary-btn" title="Scan all Steam libraries and drives for Rust">Auto-Detect Rust</button>
+        </div>
+        <p id="emptyDetectFeedback" class="regex-feedback hidden"></p>
+      </div>
+    </main>
+
+    <!-- Footer Status Bar -->
+    <footer class="footer-bar">
+      <div class="footer-left">
+        <span id="footerServer" class="footer-server hidden"></span>
+        <span id="footerPath" class="footer-path"></span>
+      </div>
+      <span id="footerCount" class="footer-count">0 entries</span>
+    </footer>
+  </div>
+
+  <!-- Settings & Raw Log Slide-over Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="settingsDrawer" class="settings-drawer hidden">
+    <div class="drawer-header">
+      <h3>Settings &amp; Raw Log Inspector</h3>
+      <button id="btnCloseDrawer" class="tb-win-btn" title="Close (Esc)">&times;</button>
+    </div>
+
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" data-tab="settings">Configuration</button>
+      <button class="drawer-tab" data-tab="raw">Raw Log Tail</button>
+      <button class="drawer-tab" data-tab="binds">Rust Keybinds</button>
+    </div>
+
+    <!-- Tab: Configuration -->
+    <div id="tabSettings" class="drawer-body">
+      <div class="field-group">
+        <label>Rust Log File Path</label>
+        <div class="path-row">
+          <input id="inputLogPath" type="text" readonly />
+          <button id="btnDetectLog" class="secondary-btn" title="Scan Steam libraries across all drives">Auto-Detect</button>
+          <button id="btnBrowseLog" class="secondary-btn">Browse...</button>
+          <button id="btnReloadLog" class="secondary-btn" title="Re-read from start of file">Reload</button>
+        </div>
+        <p id="detectFeedback" class="regex-feedback hidden"></p>
+        <div class="launch-opts-row">
+          <span class="field-hint">Steam Launch Options: <code>-logfile output_log.txt -timestamps</code></span>
+          <button id="btnCopyLaunchOpts" class="secondary-btn btn-xs" data-copy="-logfile output_log.txt -timestamps">Copy</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Timeline Behavior</label>
+        <div class="checkbox-stack">
+          <label><input type="checkbox" id="chkLifeDividers" /> Show Life Dividers between respawns</label>
+          <label><input type="checkbox" id="chkAutoClearServer" /> Auto-clear timeline when switching servers</label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Visible Columns</label>
+        <div class="checkbox-grid" id="columnCheckboxes">
+          <label><input type="checkbox" data-col-toggle="time" /> Time</label>
+          <label><input type="checkbox" data-col-toggle="direction" /> Direction</label>
+          <label><input type="checkbox" data-col-toggle="actors" /> Engagement</label>
+          <label><input type="checkbox" data-col-toggle="weapon" /> Weapon</label>
+          <label><input type="checkbox" data-col-toggle="area" /> Hit Area</label>
+          <label><input type="checkbox" data-col-toggle="distance" /> Distance</label>
+          <label><input type="checkbox" data-col-toggle="damage" /> Damage</label>
+          <label><input type="checkbox" data-col-toggle="hp" /> Target HP Bar</label>
+          <label><input type="checkbox" data-col-toggle="info" /> Info / Invalid</label>
+          <label><input type="checkbox" data-col-toggle="desync" /> Desync (ms)</label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Custom Death Line Regex (Optional)</label>
+        <div class="path-row">
+          <input id="inputCustomRegex" type="text" placeholder="e.g. killed by (?<killer>.+?) \((?<steamid>\d+)\)" />
+          <button id="btnSaveRegex" class="primary-btn">Save</button>
+        </div>
+        <p id="regexFeedback" class="regex-feedback hidden"></p>
+        <p class="field-hint">
+          Built-in parser already matches <code>You were killed by ...</code>, <code>You died: killed by ...</code>, and <code>You died ...</code>. Add a custom regex only if a modded server prints a different format.
+        </p>
+      </div>
+    </div>
+
+    <!-- Tab: Raw Log Tail -->
+    <div id="tabRaw" class="drawer-body hidden">
+      <p class="field-hint">Latest raw lines streamed from <code>output_log.txt</code> (loaded on demand when this tab is open):</p>
+      <pre id="rawLogView" class="raw-log-view">No lines received yet.</pre>
+    </div>
+
+    <!-- Tab: Rust Keybinds -->
+    <div id="tabBinds" class="drawer-body hidden">
+      <div class="bind-card bind-card-highlight">
+        <div class="bind-header-row">
+          <div class="bind-title">Detected Rust Combatlog Keybind(s)</div>
+          <button id="btnRefreshBinds" class="secondary-btn btn-xs">Refresh</button>
+        </div>
+        <div id="detectedBindsList" class="detected-binds-list">Checking Rust cfg\keys.cfg...</div>
+        <p id="detectedBindsPath" class="field-hint"></p>
+      </div>
+
+      <div class="bind-card">
+        <div class="bind-header-row">
+          <div class="bind-title">Recommended: Full Combatlog Bind</div>
+          <button class="secondary-btn btn-xs copy-bind-btn" data-copy='bind f2 "echo ------------------------------------------------;consoletoggle;combatlog"'>Copy</button>
+        </div>
+        <code class="bind-code">bind f2 "echo ------------------------------------------------;consoletoggle;combatlog"</code>
+        <p class="field-hint">Includes both incoming &amp; outgoing hits — unlocks fatal-hit death locking and automatic killer-name back-filling. Use the <strong>Outgoing</strong> filter pill anytime you only want your own shots.</p>
+      </div>
+
+      <div class="bind-card">
+        <div class="bind-header-row">
+          <div class="bind-title">Alternative: Outgoing-Only Bind</div>
+          <button class="secondary-btn btn-xs copy-bind-btn" data-copy='bind f2 "echo ------------------------------------------------;consoletoggle;combatlog_outgoing"'>Copy</button>
+        </div>
+        <code class="bind-code">bind f2 "echo ------------------------------------------------;consoletoggle;combatlog_outgoing"</code>
+        <p class="field-hint">Only logs your outgoing hits; deaths still align accurately via Rust's <code>-timestamps</code> UTC clock.</p>
+      </div>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
